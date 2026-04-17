@@ -1,0 +1,36 @@
+# 一時フォルダ（自動生成）
+_uploads/
+_outputs/
+
+# Excelファイル（個人情報含む可能性のある生成ファイル）
+*.xlsx
+*.xls
+
+# PDFファイル
+*.pdf
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# エディタ
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ログ
+*.log

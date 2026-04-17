@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STAYHOME 個別支援計画 生成システム</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+<style>
+:root {
+  --primary: #1a5276;
+  --accent:  #2e86c1;
+  --light:   #eaf4fb;
+  --success: #1e8449;
+}
+body { background: #f4f6f8; font-family: 'Segoe UI', Meiryo, sans-serif; }
+.navbar { background: var(--primary) !important; }
+.navbar-brand { font-size: 1.1rem; font-weight: 700; letter-spacing: .03em; }
+.card { border: none; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); margin-bottom: 1.2rem; }
+.card-header {
+  background: var(--primary); color: #fff; border-radius: 12px 12px 0 0 !important;
+  font-weight: 600; display: flex; align-items: center; gap: .5rem; cursor: pointer;
+}
+.card-header .badge-num {
+  width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.25);
+  display: flex; align-items: center; justify-content: center; font-size: .85rem; flex-shrink: 0;
+}
+.section-collapsed .card-body { display: none; }
+.period-card { border-left: 4px solid var(--accent); border-radius: 8px; margin-bottom: 1rem; background: #fff; }
+.period-header {
+  background: var(--light); padding: .6rem 1rem; border-radius: 4px 4px 0 0;
+  font-weight: 600; color: var(--primary); display: flex; justify-content: space-between; align-items: center;
+  cursor: pointer;
+}
+.period-body { padding: 1rem; }
+.period-body.collapsed { display: none; }
+.tab-btn { border: none; background: none; padding: .4rem .8rem; border-radius: 6px; font-size: .85rem; color: #555; }
+.tab-btn.active { background: var(--accent); color: #fff; }
+.tab-content-inner { display: none; }
+.tab-content-inner.active { display: block; }
+textarea { font-size: .85rem; resize: vertical; }
+.pdf-thumb { max-width: 100%; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; transition: transform .15s; }
+.pdf-thumb:hover { transform: scale(1.02); }
+.pdf-panel { background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); position: sticky; top: 70px; max-height: calc(100vh - 90px); overflow-y: auto; padding: 1rem; }
+.pdf-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 9999; justify-content: center; align-items: center; }
+.pdf-modal.show { display: flex; }
+.pdf-modal img { max-width: 90vw; max-height: 90vh; border-radius: 8px; }
+.btn-primary { background: var(--primary); border-color: var(--primary); }
+.btn-primary:hover { background: var(--accent); border-color: var(--accent); }
+.btn-success { background: var(--success); border-color: var(--success); }
+.generate-bar {
+  position: sticky; bottom: 0; background: #fff; box-shadow: 0 -2px 8px rgba(0,0,0,.1);
+  padding: .8rem 1.5rem; z-index: 100; display: flex; gap: 1rem; align-items: center; justify-content: flex-end;
+}
+.alert-result { animation: fadeIn .3s; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+label { font-size: .85rem; font-weight: 600; color: #333; margin-bottom: .2rem; }
+.form-control, .form-select { font-size: .9rem; }
+.small-label { font-size: .8rem; color: #666; }
+.tasseid-select { font-size: .85rem; }
+.kekka-select { font-size: .85rem; }
+.spinner { display: none; }
+.loading .spinner { display: inline-block; }
+.loading .btn-text { display: none; }
+</style>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar navbar-dark">
+  <div class="container-fluid">
+    <span class="navbar-brand"><i class="fas fa-home me-2"></i>STAYHOME 個別支援計画 生成システム</span>
+    <button class="btn btn-outline-light btn-sm" onclick="importJSON()"><i class="fas fa-file-import me-1"></i>JSONインポート</button>
+  </div>
+</nav>
+
+<div class="container-fluid px-3 py-3">
+<div class="row g-3">
+
+<!-- 左：メインフォーム -->
+<div class="col-lg-8">
+
+<!-- ① 基本情報 -->
+<div class="card" id="card-basic">
+  <div class="card-header" onclick="toggleCard('basic')">
+    <span class="badge-num">1</span> 基本情報
+    <i class="fas fa-chevron-down ms-auto" id="chevron-basic"></i>
+  </div>
+  <div class="card-body" id="body-basic">
+    <div class="row g-2 mb-2">
+      <div class="col-sm-4">
+        <label>GH名 <span class="text-danger">*</span></label>
+        <select class="form-select" id="gh_name">
+          <option value="">-- 選択 --</option>
+          <option value="嵯峨嵐山">嵯峨嵐山</option>
+          <option value="伏見稲荷駅前">伏見稲荷駅前</option>
+          <option value="千本北山">千本北山</option>
+        </select>
+      </div>
+      <div class="col-sm-4">
+        <label>利用者名 <span class="text-danger">*</span></label>
+        <input type="text" class="form-control" id="person_name" placeholder="山田 太郎">
+      </div>
+      <div class="col-sm-4">
+        <label>担当スタッフ</label>
+        <input type="text" class="form-control" id="staff" value="岩本嘉奈子">
+      </div>
+    </div>
+    <div class="row g-2 mb-2">
+      <div class="col-sm-3">
+        <label>入居日 <span class="text-danger">*</span></label>
+        <input type="date" class="form-control" id="entry_date">
+      </div>
+      <div class="col-sm-3">
+        <label>退去日（なければ空欄）</label>
+        <input type="date" class="form-control" id="exit_date">
+      </div>
+      <div class="col-sm-6 d-flex align-items-end">
+        <button class="btn btn-primary w-100" onclick="calcPeriods()">
+          <i class="fas fa-calendar-alt me-1"></i> 期間を自動計算
+        </button>
+      </div>
+    </div>
+    <div class="row g-2">
+      <div class="col-sm-12">
+        <label>本人の希望・要望</label>
+        <textarea class="form-control" id="honin" rows="2" placeholder="安心した生活と、将来の希望や普通の生活を送りたい"></textarea>
+      </div>
+      <div class="col-sm-12">
+        <label>家族の希望・要望</label>
+        <textarea class="form-control" id="kazoku" rows="2" placeholder="安心した生活をおくらせたい"></textarea>
+      </div>
+      <div class="col-sm-12">
+        <label>総合的な援助の方針</label>
+        <textarea class="form-control" id="hoshin" rows="2" placeholder="日々はそっとして、今は心と身体の健康を取り戻す事に努めます"></textarea>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ② PDF参照 -->
+<div class="card" id="card-pdf">
+  <div class="card-header" onclick="toggleCard('pdf')">
+    <span class="badge-num">2</span> PDF参照（任意）
+    <i class="fas fa-chevron-down ms-auto" id="chevron-pdf"></i>
+  </div>
+  <div class="card-body" id="body-pdf">
+    <p class="text-muted small mb-2">過去の個別支援計画書PDFをアップロードすると右欄に表示されます。内容を確認しながら各期の入力フォームに転記してください。</p>
+    <div class="d-flex gap-2 flex-wrap" id="pdf-upload-btns">
+      <label class="btn btn-outline-secondary btn-sm">
+        <i class="fas fa-file-pdf me-1"></i> PDFを追加
+        <input type="file" accept=".pdf" style="display:none" multiple onchange="uploadPDFs(this.files)">
+      </label>
+      <span id="pdf-status" class="text-muted small align-self-center"></span>
+    </div>
+    <div id="pdf-thumbnails" class="d-flex flex-wrap gap-2 mt-2"></div>
+  </div>
+</div>
+
+<!-- ③ 期間・内容 -->
+<div class="card" id="card-periods">
+  <div class="card-header" onclick="toggleCard('periods')">
+    <span class="badge-num">3</span> 各期の支援内容
+    <span class="badge bg-light text-dark ms-2 fs-sm" id="period-count-badge"></span>
+    <i class="fas fa-chevron-down ms-auto" id="chevron-periods"></i>
+  </div>
+  <div class="card-body" id="body-periods">
+    <div id="periods-container">
+      <div class="text-muted text-center py-4">
+        <i class="fas fa-calendar-plus fa-2x mb-2 d-block opacity-25"></i>
+        「期間を自動計算」ボタンで期間を生成してください
+      </div>
+    </div>
+    <button class="btn btn-outline-primary btn-sm mt-2" onclick="addPeriod()">
+      <i class="fas fa-plus me-1"></i> 期を追加
+    </button>
+  </div>
+</div>
+
+<!-- 生成ボタン -->
+<div class="generate-bar">
+  <div id="result-area"></div>
+  <button class="btn btn-success btn-lg px-4" id="btn-generate" onclick="generateExcel()">
+    <i class="fas fa-file-excel me-2"></i>
+    <span class="btn-text">Excelを生成</span>
+    <span class="spinner spinner-border spinner-border-sm me-1"></span>
+  </button>
+</div>
+
+</div><!-- /col-8 -->
+
+<!-- 右：PDF プレビュー -->
+<div class="col-lg-4">
+  <div class="pdf-panel" id="pdf-panel">
+    <div class="text-muted text-center py-5" id="pdf-empty-msg">
+      <i class="fas fa-file-image fa-3x mb-2 d-block opacity-25"></i>
+      PDFをアップロードすると<br>ここに表示されます
+    </div>
+    <div id="pdf-preview-area"></div>
+  </div>
+</div>
+
+</div><!-- /row -->
+</div><!-- /container -->
+
+<!-- PDF 拡大モーダル -->
+<div class="pdf-modal" id="pdf-modal" onclick="closePdfModal()">
+  <img id="modal-img" src="" alt="">
+</div>
+
+<!-- JSON インポート用hidden input -->
+<input type="file" id="json-file-input" accept=".json" style="display:none" onchange="loadJSONFile(this)">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+<script>
+// ─── 状態管理 ────────────────────────────────────────────────
+let periods = [];       // [{start, end}, ...]
+let pdfPages = [];      // [{url, label}, ...]
+let collapsedCards = {};
+let collapsedPeriods = {};
+
+const TASSEID_OPTIONS = ['達成','一部達成','未達成','継続中'];
+const KEKKA_OPTIONS   = ['継続','終了・変更','達成'];
+const JOKYO_OPTIONS   = ['観察・対応','改善','維持','悪化'];
+
+// ─── カード折りたたみ ─────────────────────────────────────────
+function toggleCard(id) {
+  const body = document.getElementById('body-' + id);
+  const chev = document.getElementById('chevron-' + id);
+  if (body.style.display === 'none') {
+    body.style.display = ''; chev.classList.replace('fa-chevron-right','fa-chevron-down');
+  } else {
+    body.style.display = 'none'; chev.classList.replace('fa-chevron-down','fa-chevron-right');
+  }
+}
+
+// ─── 期間計算 ─────────────────────────────────────────────────
+async function calcPeriods() {
+  const entry = document.getElementById('entry_date').value;
+  const exit  = document.getElementById('exit_date').value;
+  if (!entry) { alert('入居日を入力してください'); return; }
+
+  const res = await fetch('/api/calculate-periods', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({entry, exit: exit || null})
+  });
+  const data = await res.json();
+  periods = data.periods;
+  renderPeriods();
+}
+
+// ─── 期間カード描画 ─────────────────────────────────────────
+const kanji_num = ['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩'];
+
+function formatPeriodLabel(p) {
+  const s = new Date(p.start), e = new Date(p.end);
+  const ry = y => y - 2018;
+  const fmt = d => `R${ry(d.getFullYear()+1)}年${d.getMonth()+1}月${d.getDate()}日`;
+  // 日本ではdate()はUTC基準なので+9時間補正
+  const toJST = d => { const j = new Date(d); j.setHours(j.getHours()+9); return j; };
+  const sj = toJST(s), ej = toJST(e);
+  return `${kanji_num[periods.indexOf(p)]} R${sj.getFullYear()-2018}/${sj.getMonth()+1}/${sj.getDate()} ～ R${ej.getFullYear()-2018}/${ej.getMonth()+1}/${ej.getDate()}`;
+}
+
+function renderPeriods() {
+  const container = document.getElementById('periods-container');
+  document.getElementById('period-count-badge').textContent = periods.length + '期';
+  container.innerHTML = '';
+  periods.forEach((p, i) => {
+    const label = formatPeriodLabel(p);
+    const div = document.createElement('div');
+    div.className = 'period-card';
+    div.id = `period-card-${i}`;
+    div.innerHTML = `
+      <div class="period-header" onclick="togglePeriod(${i})">
+        <span>${label}</span>
+        <div class="d-flex gap-1">
+          <button class="btn btn-outline-danger btn-sm py-0" onclick="removePeriod(${i}); event.stopPropagation()">
+            <i class="fas fa-trash-alt"></i>
+          </button>
+          <i class="fas fa-chevron-down" id="pchev-${i}"></i>
+        </div>
+      </div>
+      <div class="period-body" id="period-body-${i}">
+        <!-- 日付編集 -->
+        <div class="row g-2 mb-2">
+          <div class="col-sm-3">
+            <label class="small-label">開始日</label>
+            <input type="date" class="form-control form-control-sm" id="p${i}_start" value="${p.start}" onchange="updatePeriodDate(${i},'start',this.value)">
+          </div>
+          <div class="col-sm-3">
+            <label class="small-label">終了日</label>
+            <input type="date" class="form-control form-control-sm" id="p${i}_end" value="${p.end}" onchange="updatePeriodDate(${i},'end',this.value)">
+          </div>
+        </div>
+        <!-- タブ切り替え -->
+        <div class="d-flex gap-1 mb-2">
+          <button class="tab-btn active" onclick="switchTab(${i},'plan',this)">個別支援計画</button>
+          <button class="tab-btn" onclick="switchTab(${i},'mon',this)">モニタリング</button>
+          <button class="tab-btn" onclick="switchTab(${i},'kaigi',this)">ケース会議</button>
+        </div>
+        <!-- 個別支援計画タブ -->
+        <div class="tab-content-inner active" id="tab-${i}-plan">
+          ${planFields(i)}
+        </div>
+        <!-- モニタリングタブ -->
+        <div class="tab-content-inner" id="tab-${i}-mon">
+          ${monFields(i)}
+        </div>
+        <!-- ケース会議タブ -->
+        <div class="tab-content-inner" id="tab-${i}-kaigi">
+          ${kaigiFields(i)}
+        </div>
+      </div>`;
+    container.appendChild(div);
+  });
+}
+
+function planFields(i) {
+  let html = '';
+  for (let k = 1; k <= 3; k++) {
+    const opt = k === 3 ? ' <small class="text-muted">（任意）</small>' : ' <span class="text-danger">*</span>';
+    html += `
+    <div class="border rounded p-2 mb-2">
+      <div class="fw-bold small mb-1" style="color:var(--primary)">課題 ${['①','②','③'][k-1]}${opt}</div>
+      <div class="row g-1">
+        <div class="col-sm-4">
+          <label class="small-label">課題</label>
+          <input class="form-control form-control-sm" id="p${i}_kadai${k}" placeholder="課題">
+        </div>
+        <div class="col-sm-4">
+          <label class="small-label">目標</label>
+          <textarea class="form-control form-control-sm" id="p${i}_mokuhyo${k}" rows="2" placeholder="目標"></textarea>
+        </div>
+        <div class="col-sm-4">
+          <label class="small-label">支援内容</label>
+          <textarea class="form-control form-control-sm" id="p${i}_shien${k}" rows="2" placeholder="支援内容"></textarea>
+        </div>
+      </div>
+    </div>`;
+  }
+  html += `
+  <div class="row g-1 mt-1">
+    <div class="col-12">
+      <label class="small-label">留意事項</label>
+      <textarea class="form-control form-control-sm" id="p${i}_ryui" rows="2" placeholder="留意事項"></textarea>
+    </div>
+  </div>`;
+  return html;
+}
+
+function monFields(i) {
+  let html = '';
+  for (let k = 1; k <= 3; k++) {
+    const opt = k === 3 ? ' <small class="text-muted">（任意）</small>' : '';
+    html += `
+    <div class="border rounded p-2 mb-2">
+      <div class="fw-bold small mb-1" style="color:var(--primary)">課題 ${['①','②','③'][k-1]}${opt}</div>
+      <div class="row g-1">
+        <div class="col-sm-3">
+          <label class="small-label">課題名</label>
+          <input class="form-control form-control-sm" id="p${i}_mkadai${k}" placeholder="課題">
+        </div>
+        <div class="col-sm-2">
+          <label class="small-label">達成度</label>
+          <select class="form-select form-select-sm" id="p${i}_tasseid${k}">
+            <option value=""></option>
+            ${TASSEID_OPTIONS.map(o=>`<option>${o}</option>`).join('')}
+          </select>
+        </div>
+        <div class="col-sm-4">
+          <label class="small-label">支援内容と評価</label>
+          <textarea class="form-control form-control-sm" id="p${i}_mshien${k}" rows="2" placeholder="実施内容と評価"></textarea>
+        </div>
+        <div class="col-sm-3">
+          <label class="small-label">結果</label>
+          <select class="form-select form-select-sm" id="p${i}_kekka${k}">
+            <option value=""></option>
+            ${KEKKA_OPTIONS.map(o=>`<option>${o}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+    </div>`;
+  }
+  html += `
+  <div class="border rounded p-2">
+    <div class="fw-bold small mb-1" style="color:var(--primary)">その他・新たな気づき</div>
+    <div class="row g-1">
+      <div class="col-sm-9">
+        <textarea class="form-control form-control-sm" id="p${i}_sonota" rows="2" placeholder="その他・新たな気づき・状況"></textarea>
+      </div>
+      <div class="col-sm-3">
+        <label class="small-label">状況</label>
+        <select class="form-select form-select-sm" id="p${i}_jokyo">
+          <option>観察・対応</option>
+          ${JOKYO_OPTIONS.slice(1).map(o=>`<option>${o}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+  </div>`;
+  return html;
+}
+
+function kaigiFields(i) {
+  let html = `
+  <div class="row g-1 mb-2">
+    <div class="col-sm-6">
+      <label class="small-label">開催場所</label>
+      <input class="form-control form-control-sm" id="p${i}_basho" placeholder="○○グループホーム">
+    </div>
+  </div>`;
+  for (let k = 1; k <= 3; k++) {
+    const opt = k === 3 ? ' <small class="text-muted">（任意）</small>' : '';
+    html += `
+    <div class="border rounded p-2 mb-2">
+      <div class="fw-bold small mb-1" style="color:var(--primary)">検討項目 ${['①','②','③'][k-1]}${opt}</div>
+      <div class="row g-1">
+        <div class="col-sm-3">
+          <label class="small-label">検討テーマ</label>
+          <input class="form-control form-control-sm" id="p${i}_item${k}t" placeholder="テーマ">
+        </div>
+        <div class="col-sm-4">
+          <label class="small-label">現状・課題</label>
+          <textarea class="form-control form-control-sm" id="p${i}_item${k}c" rows="2" placeholder="現状・課題"></textarea>
+        </div>
+        <div class="col-sm-5">
+          <label class="small-label">支援方針・結論</label>
+          <textarea class="form-control form-control-sm" id="p${i}_item${k}r" rows="2" placeholder="支援方針・結論"></textarea>
+        </div>
+      </div>
+    </div>`;
+  }
+  html += `
+  <div class="row g-1">
+    <div class="col-12">
+      <label class="small-label">その他特記事項</label>
+      <textarea class="form-control form-control-sm" id="p${i}_ksonota" rows="2" placeholder="その他特記事項"></textarea>
+    </div>
+  </div>`;
+  return html;
+}
+
+// ─── 期間操作 ─────────────────────────────────────────────────
+function togglePeriod(i) {
+  const body = document.getElementById(`period-body-${i}`);
+  const chev = document.getElementById(`pchev-${i}`);
+  if (body.classList.contains('collapsed')) {
+    body.classList.remove('collapsed'); chev.classList.replace('fa-chevron-right','fa-chevron-down');
+  } else {
+    body.classList.add('collapsed'); chev.classList.replace('fa-chevron-down','fa-chevron-right');
+  }
+}
+function removePeriod(i) {
+  if (!confirm(`${kanji_num[i]}期を削除しますか？`)) return;
+  periods.splice(i, 1); renderPeriods();
+}
+function addPeriod() {
+  const today = new Date();
+  const s = today.toISOString().slice(0,10);
+  const e = new Date(today.getFullYear(), today.getMonth()+6, 0).toISOString().slice(0,10);
+  periods.push({start: s, end: e}); renderPeriods();
+  setTimeout(() => document.getElementById(`period-card-${periods.length-1}`)?.scrollIntoView({behavior:'smooth'}), 100);
+}
+function updatePeriodDate(i, key, val) { periods[i][key] = val; }
+function switchTab(i, tab, btn) {
+  ['plan','mon','kaigi'].forEach(t => {
+    document.getElementById(`tab-${i}-${t}`).classList.toggle('active', t === tab);
+  });
+  btn.closest('.d-flex').querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ─── PDF アップロード ─────────────────────────────────────────
+async function uploadPDFs(files) {
+  const status = document.getElementById('pdf-status');
+  for (const file of files) {
+    status.textContent = `アップロード中: ${file.name}...`;
+    const fd = new FormData();
+    fd.append('pdf', file);
+    const res = await fetch('/api/upload-pdf', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (data.pages) {
+      data.pages.forEach((url, idx) => {
+        pdfPages.push({ url, label: `${file.name} p.${idx+1}` });
+      });
+    }
+  }
+  status.textContent = `${pdfPages.length}ページ読み込み完了`;
+  renderPDFPreviews();
+}
+
+function renderPDFPreviews() {
+  document.getElementById('pdf-empty-msg').style.display = 'none';
+  const area = document.getElementById('pdf-preview-area');
+  const thumbs = document.getElementById('pdf-thumbnails');
+  area.innerHTML = ''; thumbs.innerHTML = '';
+  pdfPages.forEach((p, i) => {
+    // サイドパネル
+    const wrap = document.createElement('div');
+    wrap.className = 'mb-2';
+    wrap.innerHTML = `<div class="small text-muted mb-1">${p.label}</div>
+      <img src="${p.url}" class="pdf-thumb" onclick="openPdfModal('${p.url}')" alt="${p.label}">`;
+    area.appendChild(wrap);
+    // サムネイル（左パネル内）
+    const th = document.createElement('img');
+    th.src = p.url; th.style.height = '60px'; th.style.cursor = 'pointer';
+    th.className = 'border rounded'; th.title = p.label;
+    th.onclick = () => openPdfModal(p.url);
+    thumbs.appendChild(th);
+  });
+}
+
+function openPdfModal(url) {
+  document.getElementById('modal-img').src = url;
+  document.getElementById('pdf-modal').classList.add('show');
+}
+function closePdfModal() { document.getElementById('pdf-modal').classList.remove('show'); }
+
+// ─── データ収集 ──────────────────────────────────────────────
+function collectConfig() {
+  const g = id => document.getElementById(id)?.value?.trim() || '';
+  const cfg = {
+    gh_name:     g('gh_name'),
+    person_name: g('person_name'),
+    staff:       g('staff') || '岩本嘉奈子',
+    honin:       g('honin') || '安心した生活と、将来の希望や普通の生活を送りたい',
+    kazoku:      g('kazoku') || '安心した生活をおくらせたい',
+    hoshin:      g('hoshin') || '日々はそっとして、今は心と身体の健康を取り戻す事に努めます',
+    periods: []
+  };
+  periods.forEach((p, i) => {
+    cfg.periods.push({
+      start: document.getElementById(`p${i}_start`)?.value || p.start,
+      end:   document.getElementById(`p${i}_end`)?.value   || p.end,
+      plan: {
+        kadai1: g(`p${i}_kadai1`), mokuhyo1: g(`p${i}_mokuhyo1`), shien1: g(`p${i}_shien1`),
+        kadai2: g(`p${i}_kadai2`), mokuhyo2: g(`p${i}_mokuhyo2`), shien2: g(`p${i}_shien2`),
+        kadai3: g(`p${i}_kadai3`), mokuhyo3: g(`p${i}_mokuhyo3`), shien3: g(`p${i}_shien3`),
+        ryui:   g(`p${i}_ryui`)
+      },
+      monitoring: {
+        kadai1: g(`p${i}_mkadai1`), tasseid1: g(`p${i}_tasseid1`), shien1: g(`p${i}_mshien1`), kekka1: g(`p${i}_kekka1`),
+        kadai2: g(`p${i}_mkadai2`), tasseid2: g(`p${i}_tasseid2`), shien2: g(`p${i}_mshien2`), kekka2: g(`p${i}_kekka2`),
+        kadai3: g(`p${i}_mkadai3`), tasseid3: g(`p${i}_tasseid3`), shien3: g(`p${i}_mshien3`), kekka3: g(`p${i}_kekka3`),
+        sonota1: g(`p${i}_sonota`), sonota1_jokyo: g(`p${i}_jokyo`) || '観察・対応'
+      },
+      meeting: {
+        basho: g(`p${i}_basho`) || cfg.gh_name + 'グループホーム',
+        shusseki: [cfg.staff, 'サービス管理責任者', '', '', '', ''],
+        item1: [g(`p${i}_item1t`), g(`p${i}_item1c`), g(`p${i}_item1r`)],
+        item2: [g(`p${i}_item2t`), g(`p${i}_item2c`), g(`p${i}_item2r`)],
+        item3: [g(`p${i}_item3t`), g(`p${i}_item3c`), g(`p${i}_item3r`)],
+        sonota: g(`p${i}_ksonota`)
+      }
+    });
+  });
+  return cfg;
+}
+
+// ─── Excel 生成 ──────────────────────────────────────────────
+async function generateExcel() {
+  const cfg = collectConfig();
+  if (!cfg.gh_name) { alert('GH名を選択してください'); return; }
+  if (!cfg.person_name) { alert('利用者名を入力してください'); return; }
+  if (cfg.periods.length === 0) { alert('期間を1件以上追加してください'); return; }
+
+  const btn = document.getElementById('btn-generate');
+  btn.classList.add('loading'); btn.disabled = true;
+
+  const res = await fetch('/api/generate', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(cfg)
+  });
+  const data = await res.json();
+  btn.classList.remove('loading'); btn.disabled = false;
+
+  const area = document.getElementById('result-area');
+  if (data.success) {
+    area.innerHTML = `
+      <div class="alert alert-success alert-result d-flex align-items-center gap-2 mb-0 py-2">
+        <i class="fas fa-check-circle"></i>
+        <span>${data.n_periods}期分のExcelを生成しました</span>
+        <a href="${data.download_url}" class="btn btn-success btn-sm ms-2" download>
+          <i class="fas fa-download me-1"></i>ダウンロード
+        </a>
+      </div>`;
+  } else {
+    area.innerHTML = `
+      <div class="alert alert-danger alert-result d-flex align-items-center gap-2 mb-0 py-2">
+        <i class="fas fa-exclamation-circle"></i>
+        <span>エラー: ${data.error}</span>
+      </div>`;
+  }
+}
+
+// ─── JSON インポート/エクスポート ────────────────────────────
+function importJSON() { document.getElementById('json-file-input').click(); }
+
+function loadJSONFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const cfg = JSON.parse(e.target.result);
+      applyConfig(cfg);
+    } catch(err) { alert('JSONの読み込みに失敗しました: ' + err.message); }
+  };
+  reader.readAsText(file);
+}
+
+function applyConfig(cfg) {
+  const set = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.value = val; };
+  set('gh_name', cfg.gh_name); set('person_name', cfg.person_name);
+  set('staff', cfg.staff); set('honin', cfg.honin);
+  set('kazoku', cfg.kazoku); set('hoshin', cfg.hoshin);
+  if (cfg.periods && cfg.periods.length > 0) {
+    periods = cfg.periods.map(p => ({start: p.start, end: p.end}));
+    renderPeriods();
+    // 値を埋める
+    setTimeout(() => {
+      cfg.periods.forEach((p, i) => {
+        const pl = p.plan || {}, mo = p.monitoring || {}, ka = p.meeting || {};
+        const set2 = (sfx, val) => { const el = document.getElementById(`p${i}_${sfx}`); if(el && val !== undefined) el.value = val; };
+        set2('kadai1', pl.kadai1); set2('mokuhyo1', pl.mokuhyo1); set2('shien1', pl.shien1);
+        set2('kadai2', pl.kadai2); set2('mokuhyo2', pl.mokuhyo2); set2('shien2', pl.shien2);
+        set2('kadai3', pl.kadai3); set2('mokuhyo3', pl.mokuhyo3); set2('shien3', pl.shien3);
+        set2('ryui', pl.ryui);
+        set2('mkadai1', mo.kadai1); set2('tasseid1', mo.tasseid1); set2('mshien1', mo.shien1); set2('kekka1', mo.kekka1);
+        set2('mkadai2', mo.kadai2); set2('tasseid2', mo.tasseid2); set2('mshien2', mo.shien2); set2('kekka2', mo.kekka2);
+        set2('mkadai3', mo.kadai3); set2('tasseid3', mo.tasseid3); set2('mshien3', mo.shien3); set2('kekka3', mo.kekka3);
+        set2('sonota', mo.sonota1); set2('jokyo', mo.sonota1_jokyo);
+        set2('basho', ka.basho);
+        if (ka.item1) { set2('item1t', ka.item1[0]); set2('item1c', ka.item1[1]); set2('item1r', ka.item1[2]); }
+        if (ka.item2) { set2('item2t', ka.item2[0]); set2('item2c', ka.item2[1]); set2('item2r', ka.item2[2]); }
+        if (ka.item3) { set2('item3t', ka.item3[0]); set2('item3c', ka.item3[1]); set2('item3r', ka.item3[2]); }
+        set2('ksonota', ka.sonota);
+      });
+    }, 100);
+  }
+  alert(`✅ インポート完了（${cfg.person_name}様 / ${periods.length}期）`);
+}
+
+// エントリ日が変わったら exit の min を更新
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('entry_date').addEventListener('change', function() {
+    document.getElementById('exit_date').min = this.value;
+  });
+});
+</script>
+</body>
+</html>
